@@ -9,6 +9,12 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/styles.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#231B2E">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SmartWardrobe">
+<link rel="icon" href="icons/icon-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 
 </head>
 <body>
@@ -17,6 +23,7 @@
     <div class="logo">SmartWardrobe</div>
     <div class="barside">
       <div class="ai-state" id="aiState">Підключаю AI…</div>
+      <button class="btn tape sm" id="installBtn" hidden>⬇ Встановити</button>
       <button class="btn ghost" id="keyBtn" aria-label="API-ключ">🔑</button>
       <button class="avatar-btn" id="meAvatar" hidden aria-label="Профіль"></button>
     </div>
@@ -155,8 +162,8 @@
 <dialog id="shopDlg" aria-labelledby="shopTitle">
   <div class="dlg">
     <h2 id="shopTitle">Що докупити</h2>
-    <p class="lead">AI підбере 3 речі, які відкриють найбільше нових образів разом з тим, що у вас уже є.</p>
-    <label class="fl"><span>Максимальна ціна однієї речі, грн</span><input type="number" id="shopBudget" min="0" step="100" placeholder="напр. 2000"></label>
+    <p class="lead" id="shopLead">AI підбере речі, які відкриють найбільше нових образів разом з тим, що у вас уже є.</p>
+    <label class="fl" id="shopBudgetRow"><span>Максимальна ціна однієї речі, грн <span class="pro">Premium</span></span><input type="number" id="shopBudget" min="0" step="100" placeholder="напр. 2000"></label>
     <button class="btn primary block" id="shopGo">Підібрати</button>
     <div class="status" id="shopStatus" role="status" aria-live="polite"></div>
     <div id="shopResult"></div>
@@ -171,6 +178,7 @@
     <p class="lead" id="payReason"></p>
     <ul class="perks" id="payPerks"></ul>
     <div class="pay-price"><b id="payPrice"></b> грн / місяць</div>
+    <p class="lead" style="text-align:center;margin:-4px 0 12px;font-size:.85rem">або <b id="payYear"></b> грн за рік — <span id="payYearMo"></span> грн / міс</p>
     <button class="btn tape block" id="payTry">Спробувати Premium (демо)</button>
     <p class="privacy">Це демонстрація: оплата не підключена, платіжні дані не потрібні. У робочій версії тут буде оплата через платіжний сервіс.</p>
     <div class="dlg-actions"><button class="btn" id="payClose" style="margin-left:auto">Не зараз</button></div>

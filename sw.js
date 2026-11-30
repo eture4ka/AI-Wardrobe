@@ -1,0 +1,45 @@
+/* =========================================================
+   SmartWardrobe — service worker
+   Кешує оболонку застосунку, щоб він відкривався без інтернету
+   і міг встановлюватись на телефон як звичайний застосунок.
+   Запити до AI та погоди НЕ кешуються: вони завжди йдуть у мережу.
+   ========================================================= */
+
+const CACHE="smartwardrobe-v1";
+const SHELL=[
+  "./","./index.html","./css/styles.css",
+  "./js/config.js","./js/store.js","./js/logic.js",
+  "./js/api/gemini.js","./js/api/weather.js",
+  "./js/prompts.js","./js/ui.js","./js/app.js",
+  "./manifest.webmanifest",
+  "./icons/icon-192.png","./icons/icon-512.png","./icons/apple-touch-icon.png"
+];
+
+self.addEventListener("install",e=>{
+  // кладемо файли по одному: якщо одного не буде, встановлення не зірветься
+  e.waitUntil(caches.open(CACHE)
+    .then(c=>Promise.all(SHELL.map(u=>c.add(u).catch(()=>null))))
+    .then(()=>self.skipWaiting()));
+});
+
+self.addEventListener("activate",e=>{
+  e.waitUntil(caches.keys()
+    .then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k))))
+    .then(()=>self.clients.claim()));
+});
+
+self.addEventListener("fetch",e=>{
+  const req=e.request;
+  if(req.method!=="GET")return;
+  const url=new URL(req.url);
+  if(url.origin!==self.location.origin)return;   // Google, Open-Meteo, шрифти — завжди з мережі
+
+  // Спершу мережа (щоб користувач бачив свіжу версію), кеш — як запасний варіант.
+  e.respondWith(
+    fetch(req).then(res=>{
+      const copy=res.clone();
+      caches.open(CACHE).then(c=>c.put(req,copy)).catch(()=>{});
+      return res;
+    }).catch(()=>caches.match(req).then(r=>r||caches.match("./index.html")))
+  );
+});

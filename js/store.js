@@ -6,13 +6,14 @@
 
 /* ---------- Стан застосунку ---------- */
 const state={
-  items:[],outfits:[],wearLog:[],profile:null,points:0,challenges:{},city:"",userPhoto:null,user:null,premium:false,
+  items:[],outfits:[],wearLog:[],profile:null,points:0,challenges:{},city:"",userPhoto:null,user:null,premium:false,gens:{},
   filter:"all",event:"Навчання",weather:"Хмарно",results:null,editing:null,draftPhoto:null,buyBlob:null,ctl:null,
   ai:null,aiBusy:false
 };
 
 /* ---------- Порожній профіль користувача ---------- */
-const blankUser=()=>({name:"",email:"",phone:"",age:"",gender:"",height:"",sizeTop:"",sizeShoe:"",quiz:{},done:false});
+const blankUser=()=>({name:"",email:"",phone:"",age:"",gender:"",height:"",sizeTop:"",sizeShoe:"",
+  body:"",colorType:"",quiz:{},done:false});
 /* ---------- Сховище (localStorage) ---------- */
 const listeners=[];
 
@@ -39,12 +40,13 @@ const Store={
       state.userPhoto=d.userPhoto||null;
       state.user=d.user||null;
       state.premium=!!d.premium;
+      state.gens=d.gens&&typeof d.gens==="object"?d.gens:{};
     }catch(e){console.warn("Не вдалося прочитати сховище",e)}
   },
   save(){
     try{
       localStorage.setItem(LS_KEY,JSON.stringify({items:state.items,outfits:state.outfits,wearLog:state.wearLog,
-        challenges:state.challenges,profile:state.profile,points:state.points,city:state.city,userPhoto:state.userPhoto,user:state.user,premium:state.premium}));
+        challenges:state.challenges,profile:state.profile,points:state.points,city:state.city,userPhoto:state.userPhoto,user:state.user,premium:state.premium,gens:state.gens}));
       return true;
     }catch(e){toast("Сховище браузера переповнене. Видаліть кілька фото або речей.");return false}
   }
@@ -84,7 +86,8 @@ function wear(ids){
 
 function loadDemo(){
   const now=Date.now();
-  DEMO.forEach(([name,category,color,hex,style,seasons,warmth,price,wearCount,lastAgo,boughtAgo])=>{
+  const set=state.user&&state.user.gender==="male"?DEMO_M:DEMO;
+  set.forEach(([name,category,color,hex,style,seasons,warmth,price,wearCount,lastAgo,boughtAgo])=>{
     state.items.push({id:newId(),name,category,color,hex,style,seasons,warmth,price,photo:null,
       wearCount,lastWorn:lastAgo==null?null:now-lastAgo*DAY,createdAt:now-boughtAgo*DAY});
   });
@@ -94,3 +97,13 @@ function loadDemo(){
 
 /* ---------- Тариф ---------- */
 function setPremium(on){Store.update(st=>{st.premium=!!on})}
+
+/** Записати один використаний безкоштовний образ за сьогодні (старі дні прибираємо). */
+function countGeneration(){
+  Store.update(st=>{
+    const d=today();
+    st.gens[d]=(st.gens[d]||0)+1;
+    const edge=Date.parse(d)-7*DAY;
+    Object.keys(st.gens).forEach(k=>{if(!(Date.parse(k)>=edge))delete st.gens[k]});
+  });
+}

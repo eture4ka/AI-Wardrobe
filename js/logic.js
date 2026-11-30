@@ -105,7 +105,28 @@ function initials(name){
 /* ---------- Тариф: що дозволено ---------- */
 const isPremium=()=>!!state.premium;
 const canUse=feature=>isPremium()||!PLAN.premiumOnly[feature];
-const itemLimit=()=>isPremium()?Infinity:PLAN.freeItems;
 const styleLimit=()=>isPremium()?PLAN.premiumStyles:PLAN.freeStyles;
+/** Скільки порад «що докупити» показуємо на цьому тарифі. */
+const gapIdeasLimit=()=>isPremium()?PLAN.premiumGapIdeas:PLAN.freeGapIdeas;
+/** Скільки образів уже згенеровано сьогодні. */
+const outfitsToday=()=>Number(state.gens&&state.gens[today()])||0;
+/** Скільки безкоштовних образів лишилось на сьогодні (Premium — без обмежень). */
+const outfitsLeft=()=>isPremium()?Infinity:Math.max(0,PLAN.freeOutfitsPerDay-outfitsToday());
+const canGenerate=()=>outfitsLeft()>0;
+/** Чи враховувати тип фігури та кольоротип (це перевага Premium). */
+const useFit=()=>canUse("fit")&&!!(state.user&&(state.user.body||state.user.colorType));
+/** Опис типу фігури зі списку для статі користувача. */
+function bodyLabel(code,gender){
+  const row=bodyTypesFor(gender).find(b=>b[0]===code);
+  return row?{label:row[1],hint:row[2]}:null;
+}
+function colorTypeLabel(code){
+  const row=COLOR_TYPES.find(c=>c[0]===code);
+  return row&&row[0]!=="unknown"?{label:row[1],hint:row[2]}:null;
+}
+/** Варіанти питання анкети, доречні для цієї статі (п'ятий елемент — жіночий варіант). */
+const optsFor=(q,gender)=>q.opts.filter(o=>!(o[4]&&gender==="male"));
+/** Категорії, які показуємо цій статі (сукні — лише для жінок та «інше»). */
+const catsFor=gender=>Object.entries(CATS).filter(([,c])=>!(c.femaleOnly&&gender==="male"));
 /** Відповідь на питання анкети завжди як масив — навіть якщо колись збереглася рядком. */
 const asList=v=>Array.isArray(v)?v:(v?[v]:[]);

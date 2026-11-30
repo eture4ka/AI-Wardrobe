@@ -5,7 +5,8 @@
 
 /* ---------- Діалог речі ---------- */
 const itemDlg=$("#itemDlg");
-$("#fCat").innerHTML=Object.entries(CATS).map(([k,c])=>`<option value="${k}">${c.label}</option>`).join("");
+const fillCats=()=>$("#fCat").innerHTML=catsFor(state.user?.gender).map(([k,c])=>`<option value="${k}">${c.label}</option>`).join("");
+fillCats();
 $("#fStyle").innerHTML=Object.entries(STYLES).map(([k,s])=>`<option value="${k}">${s}</option>`).join("");
 $("#fSeasons").innerHTML=Object.entries(SEASONS).map(([k,s])=>`<label><input type="checkbox" value="${k}">${s}</label>`).join("");
 $("#fWarm").oninput=e=>$("#fWarmOut").textContent=e.target.value;
@@ -18,8 +19,7 @@ function fillForm(it){
   $("#fWarm").value=w;$("#fWarmOut").textContent=w;
 }
 function openItem(id){
-  if(!id&&state.items.length>=itemLimit())
-    return openPaywall(`Безкоштовно можна зберегти до ${PLAN.freeItems} речей. У Premium гардероб безлімітний.`);
+  fillCats();
   const it=id?itemById(id):null;
   state.editing=it;state.draftPhoto=it?.photo||null;
   $("#dlgTitle").textContent=it?"Редагувати річ":"Нова річ";
@@ -40,7 +40,6 @@ $("#saveItem").onclick=()=>{
     price:Number($("#fPrice").value)||0,seasons:[...document.querySelectorAll("#fSeasons input:checked")].map(c=>c.value),
     warmth:Number($("#fWarm").value),photo:state.draftPhoto||null};
   const isNew=!state.editing;
-  if(isNew&&state.items.length>=itemLimit()){itemDlg.close();return openPaywall(`Безкоштовно можна зберегти до ${PLAN.freeItems} речей.`)}
   const i=state.items.findIndex(x=>x.id===it.id);
   if(i>=0)state.items[i]=it;else state.items.push(it);
   if(!Store.update()){if(i<0)state.items.pop();return}
@@ -87,7 +86,7 @@ const obEl=$("#ob");
 
 function obSteps(){
   const q=QUIZ.map(x=>"quiz:"+x.id);
-  return OB.edit?["account","params",...q,"photo","done"]:["welcome","account","params",...q,"photo","done"];
+  return OB.edit?["account","params","fit",...q,"photo","done"]:["welcome","account","params","fit",...q,"photo","done"];
 }
 function startOnboarding(edit){
   OB.edit=!!edit;OB.i=0;
@@ -98,7 +97,7 @@ function obRender(){
   const steps=obSteps(),key=steps[OB.i],u=state.user;
   $("#obDots").innerHTML=steps.map((_,i)=>`<i class="${i<=OB.i?"on":""}"></i>`).join("");
   $("#obBack").hidden=OB.i===0;
-  $("#obSkip").hidden=!(key.startsWith("quiz:")||key==="photo");
+  $("#obSkip").hidden=!(key.startsWith("quiz:")||key==="photo"||key==="fit");
   $("#obNext").textContent=key==="done"?(OB.edit?"Зберегти":"Почати користуватися"):(key==="welcome"?"Створити акаунт":"Далі");
   const body=$("#obBody");
 
@@ -143,14 +142,35 @@ function obRender(){
       </div>
       <p class="privacy">Місто потрібне, щоб застосунок сам підтягував погоду для образів.</p>`;
   }
+  else if(key==="fit"){
+    const bts=bodyTypesFor(u.gender);
+    body.innerHTML=`<h2>Тип фігури та кольоротип</h2>
+      <p class="lead">Найбільш очікувана функція: 68,9% опитаних хочуть, щоб образи враховували фігуру. Якщо не знаєте свій тип — пропустіть, підбір працюватиме й без цього.</p>
+      ${canUse("fit")?"":`<p class="limit-note">Дані можна вказати на будь-якому тарифі, але враховувати їх у підборі вміє Premium.
+        <button class="btn ghost sm" data-act="paywall">Спробувати</button></p>`}
+      <div class="fl"><span>Тип фігури</span></div>
+      <div class="tiles wide">${bts.map(([v,l,h])=>`
+        <button class="tile plain" data-body="${v}" aria-pressed="${u.body===v}">
+          <span class="tick" aria-hidden="true">✓</span>
+          <span class="tl">${esc(l)}<small>${esc(h)}</small></span>
+        </button>`).join("")}</div>
+      <div class="fl" style="margin-top:12px"><span>Кольоротип</span></div>
+      <div class="tiles wide">${COLOR_TYPES.map(([v,l,h,sw])=>`
+        <button class="tile" style="--sw:${sw}" data-ctype="${v}" aria-pressed="${u.colorType===v}">
+          <span class="tick" aria-hidden="true">✓</span>
+          <span class="tl">${esc(l)}<small>${esc(h)}</small></span>
+        </button>`).join("")}</div>
+      <p class="privacy">Тип фігури впливає на крій і пропорції в образі, кольоротип — на поєднання кольорів.</p>`;
+  }
   else if(key.startsWith("quiz:")){
     const q=QUIZ.find(x=>x.id===key.slice(5));
     const cur=asList(u.quiz[q.id]);
     const limit=q.max==="styles"?styleLimit():0;
     // плитки з фоном — для питань, де вибір візуальний; довгі підписи — у широкі плитки
-    const wide=q.opts.some(o=>o[1].length>22);
+    const opts=optsFor(q,u.gender);
+    const wide=opts.some(o=>o[1].length>22);
     body.innerHTML=`<h2>${esc(q.q)}</h2><p class="lead">${esc(q.lead)}</p>
-      <div class="tiles ${wide?"wide":""}">${q.opts.map(([v,l,e,sw])=>`
+      <div class="tiles ${wide?"wide":""}">${opts.map(([v,l,e,sw])=>`
         <button class="tile" style="--sw:${sw||"var(--surface)"}" data-quiz="${q.id}" data-val="${v}" aria-pressed="${cur.includes(v)}">
           <span class="tick" aria-hidden="true">✓</span>
           <span class="tl"><em aria-hidden="true">${e}</em>${esc(l)}</span>
@@ -177,6 +197,8 @@ function obRender(){
         <div><span>Вік і стать</span><b>${esc([u.age,GENDERS.find(g=>g[0]===u.gender)?.[1]].filter(Boolean).join(", ")||"—")}</b></div>
         <div><span>Зріст і розміри</span><b>${esc([u.height&&u.height+" см",u.sizeTop,u.sizeShoe].filter(Boolean).join(", ")||"—")}</b></div>
         <div><span>Місто</span><b>${esc(state.city||"—")}</b></div>
+        <div><span>Тип фігури</span><b>${esc(bodyLabel(u.body,u.gender)?.label||"—")}</b></div>
+        <div><span>Кольоротип</span><b>${esc(colorTypeLabel(u.colorType)?.label||"—")}</b></div>
         <div><span>Фото для примірки</span><b>${state.userPhoto?"додано":"—"}</b></div>
       </div>
       <div class="summary">${qs}</div>`;
@@ -218,9 +240,23 @@ $("#obBack").onclick=()=>{obCollect();if(OB.i>0){OB.i--;obRender()}};
 $("#obSkip").onclick=()=>{obCollect();OB.i++;obRender()};
 obEl.addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
-  if(!b.dataset.gender&&!b.dataset.quiz)return;
+  if(!b.dataset.gender&&!b.dataset.quiz&&!b.dataset.body&&!b.dataset.ctype)return;
   obCollect(); // зберігаємо вже введені поля, інакше перемальовування їх зітре
-  if(b.dataset.gender){state.user.gender=b.dataset.gender;obRender()}
+  if(b.dataset.gender){
+    const u=state.user;
+    u.gender=b.dataset.gender;
+    // типи фігури різні для чоловіків і жінок — скидаємо вибір, якого немає в новому списку
+    if(u.body&&!bodyTypesFor(u.gender).some(t=>t[0]===u.body))u.body="";
+    // так само прибираємо з анкети варіанти, які для цієї статі більше не показуються
+    QUIZ.forEach(q=>{
+      const ok=new Set(optsFor(q,u.gender).map(o=>o[0]));
+      if(Array.isArray(u.quiz[q.id]))u.quiz[q.id]=u.quiz[q.id].filter(v=>ok.has(v));
+      else if(u.quiz[q.id]&&!ok.has(u.quiz[q.id]))u.quiz[q.id]="";
+    });
+    obRender();
+  }
+  else if(b.dataset.body){const u=state.user;u.body=u.body===b.dataset.body?"":b.dataset.body;obRender()}
+  else if(b.dataset.ctype){const u=state.user;u.colorType=u.colorType===b.dataset.ctype?"":b.dataset.ctype;obRender()}
   else if(b.dataset.quiz){
     const q=QUIZ.find(x=>x.id===b.dataset.quiz),v=b.dataset.val,u=state.user;
     if(q.multi){
@@ -267,6 +303,8 @@ async function generate(opts={}){
   const st=$("#genStatus");st.classList.remove("err");
   if(!getKey()){st.textContent="Спершу додайте API-ключ (кнопка 🔑 угорі).";st.classList.add("err");return}
   if(state.items.length<3){st.innerHTML=`Для підбору потрібно хоча б 3 речі. <button class="btn ghost sm" data-goto="wardrobe">Додати речі</button>`;return}
+  if(!canGenerate())
+    return openPaywall(`Безкоштовний тариф — ${PLAN.freeOutfitsPerDay} образи на день, і сьогодні вони вже використані. Premium знімає ліміт.`);
   const temp=Number($("#temp").value);
   const force=opts.forceItem?itemById(opts.forceItem):null;
   const prompt=Prompts.outfits({
@@ -287,6 +325,7 @@ async function generate(opts={}){
     })).filter(o=>o.items.length>=2);
     if(!outfits.length){st.textContent="Не вдалося скласти образи з цих речей. Додайте більше одягу або змініть умови.";st.classList.add("err");return}
     state.results={outfits,missing:String(r.missing||""),event:state.event,temp,weather:state.weather,city:state.city};
+    countGeneration();
     st.textContent="";renderResults(true);
   }catch(e){showAIError(e,st)}
   finally{clearInterval(ticker);$("#genBtn").disabled=!getKey();$("#stopBtn").hidden=true}
@@ -446,6 +485,9 @@ async function tryOn(outfit){
 const shopDlg=$("#shopDlg");
 $("#shopClose").onclick=()=>shopDlg.close();
 function openShop(){
+  $("#shopLead").textContent=`AI підбере ${gapIdeasLimit()} ${gapIdeasLimit()===1?"річ, яка відкриє":"речі, які відкриють"} найбільше нових образів разом з тим, що у вас уже є.`;
+  $("#shopBudget").disabled=!isPremium();
+  $("#shopBudgetRow").classList.toggle("locked",!isPremium());
   $("#shopResult").innerHTML="";
   $("#shopStatus").textContent="";$("#shopStatus").classList.remove("err");
   shopDlg.showModal();
@@ -454,12 +496,13 @@ $("#shopGo").onclick=async()=>{
   const st=$("#shopStatus");st.classList.remove("err");
   if(!getKey()){st.textContent=aiCopy({code:"no_key"});st.classList.add("err");return}
   if(state.items.length<4){st.textContent="Спершу оцифруйте хоча б 4 речі, інакше нема з чим порівнювати.";st.classList.add("err");return}
-  const maxPrice=Number($("#shopBudget").value)||0;
+  // фільтр за ціною — перевага Premium: безкоштовний тариф бачить одну пораду без фільтра
+  const maxPrice=isPremium()?(Number($("#shopBudget").value)||0):0;
   $("#shopGo").disabled=true;
   st.innerHTML=`<span class="spinner" aria-hidden="true"></span> Шукаю прогалини у вашому гардеробі…`;
   try{
     const r=await AI.json(Prompts.gaps({catalog:catalogText(state.items),maxPrice}),{temperature:0.5});
-    const gaps=(Array.isArray(r.gaps)?r.gaps:[]).slice(0,3).map(g=>({
+    const gaps=(Array.isArray(r.gaps)?r.gaps:[]).slice(0,gapIdeasLimit()).map(g=>({
       name:String(g.name||"Річ"),query:String(g.query||g.name||""),
       category:CATS[g.category]?g.category:"top",why:String(g.why||""),
       priceFrom:Number(g.priceFrom)||0,priceTo:Number(g.priceTo)||0
@@ -489,6 +532,8 @@ $("#shopGo").onclick=async()=>{
           </div>
         </div>`;
       }).join("")+
+      (isPremium()?"":`<p class="limit-note">Безкоштовно показуємо ${PLAN.freeGapIdeas} пораду. Premium відкриває всі ${PLAN.premiumGapIdeas} і фільтр за ціною.
+        <button class="btn ghost sm" data-act="paywall">Спробувати</button></p>`)+
       `<p class="privacy">${maxPrice?`Перша кнопка відкриває пошук по товарах із фільтром «не дорожче ${maxPrice} грн» — там видно саме ті магазини, де річ є за цю ціну, разом з їхніми цінами. `:""}Наявність і ціни показує пошук магазинів; застосунок їх не зберігає. Партнерські відрахування підключаються додаванням коду партнера до цих самих посилань.</p>`;
   }catch(e){showAIError(e,st)}
   finally{$("#shopGo").disabled=false}
@@ -497,9 +542,11 @@ $("#shopGo").onclick=async()=>{
 /* ---------- Premium ---------- */
 const payDlg=$("#payDlg");
 function openPaywall(reason){
-  $("#payReason").textContent=reason||"Більше місця для гардеробу, кілька стилів і функції, які економлять гроші на покупках.";
+  $("#payReason").textContent=reason||"Образи без денного ліміту, підбір під вашу фігуру та кольоротип і функції, які економлять гроші на покупках.";
   $("#payPerks").innerHTML=premiumPerks();
   $("#payPrice").textContent=PLAN.price;
+  $("#payYear").textContent=PLAN.yearPrice;
+  $("#payYearMo").textContent=Math.round(PLAN.yearPrice/12);
   payDlg.showModal();
 }
 $("#payClose").onclick=()=>payDlg.close();
@@ -620,3 +667,25 @@ renderAIState();
 if(getKey())loadModels();
 // перший запуск — показуємо реєстрацію та анкету стилю
 if(!state.user||!state.user.done)startOnboarding(false);
+
+
+/* ---------- Встановлення на телефон (PWA) ---------- */
+// 78,3% опитаних хочуть мобільний застосунок. Повноцінний нативний — у дорожній карті,
+// а поки той самий код встановлюється на телефон з браузера: іконка, повний екран, робота офлайн.
+if("serviceWorker" in navigator)
+  window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+
+let installEvent=null;
+const installBtn=$("#installBtn");
+window.addEventListener("beforeinstallprompt",e=>{
+  e.preventDefault();installEvent=e;
+  if(installBtn)installBtn.hidden=false;
+});
+if(installBtn)installBtn.onclick=async()=>{
+  if(!installEvent)return;
+  installEvent.prompt();
+  const {outcome}=await installEvent.userChoice;
+  installEvent=null;installBtn.hidden=true;
+  if(outcome==="accepted")toast("SmartWardrobe встановлено на пристрій");
+};
+window.addEventListener("appinstalled",()=>{installEvent=null;if(installBtn)installBtn.hidden=true});

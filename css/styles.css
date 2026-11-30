@@ -202,6 +202,16 @@ a.btn{text-decoration:none}
 .tile[aria-pressed="true"]{box-shadow:0 0 0 3px var(--ink)}
 .tile[aria-pressed="true"] .tick{opacity:1;transform:none}
 .tiles.wide .tile{aspect-ratio:auto;min-height:74px}
+/* плитки типу фігури та кольоротипу: назва + пояснення під нею */
+.tile .tl{flex-wrap:wrap}
+.tile .tl small{flex-basis:100%;font-weight:500;font-size:.72rem;opacity:.72;line-height:1.25}
+.tiles.wide .tile:not(.plain):has(.tl small){min-height:92px}
+/* плитки без картинки (тип фігури): підпис заповнює плитку, порожнього місця немає */
+.tile.plain{aspect-ratio:auto;background:var(--surface)}
+.tiles.wide .tile.plain{min-height:0}
+.tile.plain .tick{top:50%;transform:translateY(-50%) scale(.6);background:transparent;color:var(--ink)}
+.tile.plain[aria-pressed="true"] .tick{transform:translateY(-50%)}
+.tile.plain .tl{position:static;background:transparent;color:inherit;padding:12px 44px 12px 14px}
 .tiles.wide{grid-template-columns:1fr}
 .limit-note{font-size:.82rem;color:var(--muted);margin:10px 0 0}
 @media (prefers-reduced-motion:reduce){.tile .tick{transition:none}}
@@ -223,3 +233,7 @@ a.btn{text-decoration:none}
 .toast.show{opacity:1}
 .spinner{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:spin .8s linear infinite;vertical-align:-2px}
 @keyframes spin{to{transform:rotate(360deg)}}
+
+/* заблокований на безкоштовному тарифі рядок форми */
+.fl.locked{opacity:.55}
+.fl.locked input{cursor:not-allowed}

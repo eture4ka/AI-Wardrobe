@@ -62,9 +62,9 @@ function renderWardrobe(){
   const totalWears=state.items.reduce((s,i)=>s+(i.wearCount||0),0);
   box.innerHTML=`
     <div class="stats">
-      <div class="stat"><b>${state.items.length}${isPremium()?"":`<small style="font-size:.6em;opacity:.6"> / ${PLAN.freeItems}</small>`}</b><span>речей</span></div>
+      <div class="stat"><b>${state.items.length}</b><span>речей</span></div>
       <div class="stat"><b>${forgottenItems().length}</b><span>давно без діла</span></div>
-      <div class="stat"><b>${totalWears}</b><span>носінь</span></div>
+      <div class="stat"><b>${isPremium()?"∞":outfitsLeft()}</b><span>образів лишилось</span></div>
     </div>
     <div class="row" style="margin-bottom:14px">
       <button class="btn primary" data-act="add" style="flex:1">＋ Додати річ</button>
@@ -72,7 +72,7 @@ function renderWardrobe(){
     </div>
     <div class="chips" role="group" aria-label="Фільтр за категорією">
       <button class="chip" data-filter="all" aria-pressed="${state.filter==="all"}">Усе</button>
-      ${Object.entries(CATS).filter(([k])=>counts[k]).map(([k,c])=>`<button class="chip" data-filter="${k}" aria-pressed="${state.filter===k}">${c.label} · ${counts[k]}</button>`).join("")}
+      ${catsFor(state.user?.gender).filter(([k])=>counts[k]).map(([k,c])=>`<button class="chip" data-filter="${k}" aria-pressed="${state.filter===k}">${c.label} · ${counts[k]}</button>`).join("")}
     </div>
     <div class="grid">${list.map(it=>`<button class="tag" data-item="${esc(it.id)}" aria-label="${esc(it.name)}, редагувати">${tagHTML(it,{dust:true})}</button>`).join("")}</div>`;
 }
@@ -139,7 +139,12 @@ function renderMe(){
         <div><span>Вік і стать</span><b>${esc([u.age,gender!=="—"?gender:""].filter(Boolean).join(", ")||"—")}</b></div>
         <div><span>Зріст і розміри</span><b>${esc([u.height&&u.height+" см",u.sizeTop,u.sizeShoe].filter(Boolean).join(", ")||"—")}</b></div>
         <div><span>Місто</span><b>${esc(state.city||"—")}</b></div>
+        <div><span>Тип фігури</span><b>${esc(bodyLabel(u.body,u.gender)?.label||"не вказано")}</b></div>
+        <div><span>Кольоротип</span><b>${esc(colorTypeLabel(u.colorType)?.label||"не вказано")}</b></div>
       </div>
+      ${(u.body||u.colorType)&&!canUse("fit")
+        ?`<p class="limit-note" style="margin-top:10px">Фігуру та кольоротип збережено, але враховує їх у підборі лише Premium.
+          <button class="btn ghost sm" data-act="paywall">Увімкнути</button></p>`:""}
       ${quizTxt?`<h3 style="margin-top:14px">Анкета стилю</h3><div class="summary">${quizTxt}</div>`:""}
       <div class="row"><button class="btn" data-act="edit-profile" style="flex:1">Редагувати анкету</button>
       <button class="btn ghost danger" data-act="reset">Скинути все</button></div>
@@ -148,11 +153,12 @@ function renderMe(){
     <div class="plan ${isPremium()?"on":""}">
       <h3>${isPremium()?"У вас Premium ✨":"Безкоштовний тариф"}</h3>
       ${isPremium()
-        ?`<p style="margin:0 0 12px;font-size:.92rem">Безлімітний гардероб, до ${PLAN.premiumStyles} стилів в анкеті та всі функції відкриті.</p>
+        ?`<p style="margin:0 0 12px;font-size:.92rem">Образи без ліміту, підбір під фігуру та кольоротип, до ${PLAN.premiumStyles} стилів в анкеті — усі функції відкриті.</p>
           <button class="btn sm" data-act="plan-off">Повернутися на безкоштовний (демо)</button>`
-        :`<p class="lead" style="margin:0 0 10px">До ${PLAN.freeItems} речей і ${PLAN.freeStyles} стиль в анкеті. Premium відкриває більше:</p>
+        :`<p class="lead" style="margin:0 0 10px">Гардероб без обмежень, ${PLAN.freeOutfitsPerDay} образи на день (сьогодні лишилось ${outfitsLeft()}) і ${PLAN.freeStyles} стиль в анкеті. Premium відкриває більше:</p>
           <ul class="perks">${premiumPerks()}</ul>
-          <button class="btn tape block" data-act="paywall">Premium за ${PLAN.price} грн / міс</button>`}
+          <button class="btn tape block" data-act="paywall">Premium за ${PLAN.price} грн / міс</button>
+          <p class="lead" style="margin:8px 0 0;font-size:.82rem">або ${PLAN.yearPrice} грн за рік — це ${Math.round(PLAN.yearPrice/12)} грн / міс</p>`}
     </div>
 
     <div class="level">
@@ -227,7 +233,8 @@ function avatarHTML(u,size){
 }
 /** Перелік переваг Premium — з конфігурації, щоб не дублювати тексти. */
 function premiumPerks(){
-  return [`Безлімітний гардероб замість ${PLAN.freeItems} речей`,`До ${PLAN.premiumStyles} стилів в анкеті замість ${PLAN.freeStyles}`,...Object.values(PLAN.premiumOnly)]
+  return [`Образи без денного ліміту замість ${PLAN.freeOutfitsPerDay} на день`,`До ${PLAN.premiumStyles} стилів в анкеті замість ${PLAN.freeStyles}`,
+    `Усі ${PLAN.premiumGapIdeas} поради «що докупити» замість ${PLAN.freeGapIdeas}`,...Object.values(PLAN.premiumOnly)]
     .map(t=>`<li>${esc(t)}</li>`).join("");
 }
 function renderHeaderAvatar(){
