@@ -355,6 +355,29 @@ async function analyseStyle(){
 
 
 /* ---------- Купувати чи ні ---------- */
+const MIN_ITEMS=4;   // менше — і порівнювати річ нема з чим
+
+/**
+ * Якщо гардероб замалий, пояснюємо це одразу при відкритті вікна
+ * і вимикаємо кнопку — щоб людина не заповнювала форму дарма.
+ * Повертає true, коли речей достатньо.
+ */
+function needItems(statusSel,btnSel){
+  const n=state.items.length;
+  const st=$(statusSel),btn=$(btnSel);
+  if(n>=MIN_ITEMS){st.textContent="";st.classList.remove("err");return true}
+  const left=MIN_ITEMS-n;
+  st.innerHTML=`У гардеробі ${n===0?"поки порожньо":`лише ${n} ${n===1?"річ":"речі"}`}.
+    Додайте ще ${left} ${left===1?"річ":"речі"} — інакше порівнювати нема з чим.
+    <div class="row" style="margin-top:10px">
+      <button class="btn sm" data-goto="wardrobe">Перейти до гардеробу</button>
+      <button class="btn sm" data-act="demo">Завантажити приклад</button>
+    </div>`;
+  st.classList.add("err");
+  if(btn)btn.disabled=true;
+  return false;
+}
+
 const buyDlg=$("#buyDlg");
 function openBuy(){
   if(!canUse("buy"))return openPaywall("«Купувати чи ні?» — функція Premium: сфотографуйте річ у магазині, і AI порівняє її з вашим гардеробом.");
@@ -364,6 +387,7 @@ function openBuy(){
   $("#buyGo").disabled=true;$("#buyGo").textContent="Оцінити покупку";
   setPreview("#buyBox","#buyHint",null);
   buyDlg.showModal();
+  needItems("#buyStatus","#buyGo");
 }
 $("#buyClose").onclick=()=>buyDlg.close();
 
@@ -391,7 +415,7 @@ $("#buyGo").onclick=async()=>{
   const st=$("#buyStatus");st.classList.remove("err");
   if(!state.buyBlob){st.textContent="Спершу додайте фото речі.";st.classList.add("err");return}
   if(!getKey()){st.textContent=aiCopy({code:"no_key"});st.classList.add("err");return}
-  if(state.items.length<4){st.textContent="Спершу оцифруйте хоча б 4 речі, інакше порівнювати нема з чим.";st.classList.add("err");return}
+  if(!needItems("#buyStatus","#buyGo"))return;
   const price=Number($("#buyPrice").value)||0;
   $("#buyGo").disabled=true;
   st.innerHTML=`<span class="spinner" aria-hidden="true"></span> Порівнюю з вашим гардеробом…`;
@@ -495,12 +519,14 @@ function openShop(){
   $("#shopBudgetRow").classList.toggle("locked",!isPremium());
   $("#shopResult").innerHTML="";
   $("#shopStatus").textContent="";$("#shopStatus").classList.remove("err");
+  $("#shopGo").disabled=false;
   shopDlg.showModal();
+  needItems("#shopStatus","#shopGo");
 }
 $("#shopGo").onclick=async()=>{
   const st=$("#shopStatus");st.classList.remove("err");
   if(!getKey()){st.textContent=aiCopy({code:"no_key"});st.classList.add("err");return}
-  if(state.items.length<4){st.textContent="Спершу оцифруйте хоча б 4 речі, інакше нема з чим порівнювати.";st.classList.add("err");return}
+  if(!needItems("#shopStatus","#shopGo"))return;
   // фільтр за ціною — перевага Premium: безкоштовний тариф бачить одну пораду без фільтра
   const maxPrice=isPremium()?(Number($("#shopBudget").value)||0):0;
   $("#shopGo").disabled=true;
@@ -591,7 +617,7 @@ document.addEventListener("click",async e=>{
   const t=e.target.closest("button");if(!t)return;
   const d=t.dataset;
   if(d.act==="add")openItem(null);
-  else if(d.act==="demo")loadDemo();
+  else if(d.act==="demo"){document.querySelector("dialog[open]")?.close();loadDemo()}
   else if(d.act==="buy")openBuy();
   else if(d.act==="shop")openShop();
   else if(d.act==="paywall")openPaywall("");
@@ -611,7 +637,7 @@ document.addEventListener("click",async e=>{
   else if(d.filter){state.filter=d.filter;renderWardrobe()}
   else if(d.ev){state.event=d.ev;renderChoiceChips()}
   else if(d.wx){state.weather=d.wx;renderChoiceChips()}
-  else if(d.goto)showTab(d.goto);
+  else if(d.goto){document.querySelector("dialog[open]")?.close();showTab(d.goto)}
   else if(d.start)startChallenge(d.start);
   else if(d.claim){const ch=CHALLENGES.find(c=>c.id===d.claim);if(ch)claimChallenge(ch)}
   else if(d.revive){showTab("outfit");generate({forceItem:d.revive})}
