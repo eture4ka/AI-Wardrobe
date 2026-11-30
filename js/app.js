@@ -314,7 +314,12 @@ async function generate(opts={}){
   state.ctl?.abort();state.ctl=new AbortController();
   $("#genBtn").disabled=true;$("#stopBtn").hidden=false;
   const started=Date.now();
-  const tick=()=>{st.innerHTML=`<span class="spinner" aria-hidden="true"></span> Стиліст переглядає ваш гардероб… ${Math.round((Date.now()-started)/1000)} с`};
+  const tick=()=>{
+    const sec=Math.round((Date.now()-started)/1000);
+    // після 20 секунд чесно попереджаємо, що це довше за звичайне, і що робити
+    const hint=sec>=20?`<div class="tech">Довше, ніж зазвичай. Зараз спробую легшу модель; зупинити можна кнопкою нижче.</div>`:"";
+    st.innerHTML=`<span class="spinner" aria-hidden="true"></span> Стиліст переглядає ваш гардероб… ${sec} с${hint}`;
+  };
   tick();const ticker=setInterval(tick,1000);
   try{
     const r=await AI.json(prompt,{signal:state.ctl.signal,temperature:opts.fresh?1:0.7});
@@ -567,7 +572,8 @@ async function showModels(){
   if(!MODELS.smart){st.textContent="Google не повернув жодної доступної моделі. Перевірте ключ.";st.classList.add("err");return}
   st.textContent=`Моделі: ${MODELS.fast} (швидка), ${MODELS.smart} (основна), `+(MODELS.image?`${MODELS.image} (примірка)`:"примірка недоступна");
 }
-$("#keyBtn").onclick=()=>{$("#keyIn").value=getKey();$("#keyStatus").textContent="";keyDlg.showModal();showModels()};
+$("#fastMode").onchange=e=>{setFastMode(e.target.checked);toast(e.target.checked?"Швидкий режим увімкнено":"Швидкий режим вимкнено");showModels()};
+$("#keyBtn").onclick=()=>{$("#keyIn").value=getKey();$("#fastMode").checked=fastMode();$("#keyStatus").textContent="";keyDlg.showModal();showModels()};
 $("#keyCancel").onclick=()=>keyDlg.close();
 $("#keySave").onclick=async()=>{
   try{localStorage.setItem(KEY_LS,$("#keyIn").value.trim())}catch(e){}

@@ -15,6 +15,7 @@ const FORGOT_DAYS=30;   // не носили стільки днів — річ 
 const NEW_GRACE_DAYS=14; // новій речі даємо два тижні, перш ніж нагадувати про неї
 const LS_KEY="smartwardrobe-v2";
 const KEY_LS="smartwardrobe-key";
+const FAST_LS="smartwardrobe-fast";   // «швидкий режим»: завжди найлегша модель
 
 const CHALLENGES=[
   {id:"no-repeat",title:"7 днів без повторення образу",hint:"Щодня вдягайте новий набір речей",goal:7,points:80},

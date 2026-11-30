@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SmartWardrobe — гардероб з AI-стилістом</title>
+<meta name="description" content="Оцифруй гардероб, зрозумій свій стиль, створюй образи, вирішуй чи варто купувати та проходь fashion-челенджі.">
+<link rel="preload" href="fonts/cormorant-garamond-cyrillic-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/manrope-cyrillic-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/styles.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#F2EEE5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1A1813" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SmartWardrobe">
+<link rel="icon" href="icons/icon-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+
+</head>
+<body>
+<div class="app">
+  <header class="bar">
+    <div class="logo">SmartWardrobe</div>
+    <div class="barside">
+      <div class="ai-state" id="aiState">Підключаю AI…</div>
+      <button class="btn tape sm" id="installBtn" hidden>⬇ Встановити</button>
+      <button class="btn ghost" id="keyBtn" aria-label="API-ключ">🔑</button>
+      <button class="avatar-btn" id="meAvatar" hidden aria-label="Профіль"></button>
+    </div>
+  </header>
+
+  <main>
+    <section id="tab-wardrobe" aria-labelledby="h-w">
+      <h1 id="h-w">Мій гардероб</h1>
+      <p class="lead">Сфотографуйте річ — AI сам визначить, що це, якого кольору й на який сезон.</p>
+      <div id="wardrobeBody"></div>
+    </section>
+
+    <section id="tab-outfit" aria-labelledby="h-o" hidden>
+      <h1 id="h-o">Що вдягнути?</h1>
+      <p class="lead">AI збере образи лише з ваших речей, з урахуванням місця, події та погоди.</p>
+      <div class="field">
+        <label class="flabel" for="city">Місто</label>
+        <div class="cityrow"><input type="text" id="city" placeholder="Напр. Львів" autocomplete="address-level2"><button class="btn" id="wxBtn">Погода</button></div>
+        <div class="status" id="wxStatus" role="status" aria-live="polite"></div>
+      </div>
+      <div class="field">
+        <span class="flabel" id="lbl-ev">Куди йдете</span>
+        <div class="chips" role="radiogroup" aria-labelledby="lbl-ev" id="events"></div>
+      </div>
+      <div class="field">
+        <label class="flabel" for="temp">Температура надворі</label>
+        <div class="temp"><input type="range" id="temp" min="-20" max="35" step="1" value="12"><output id="tempOut" for="temp">+12°</output></div>
+      </div>
+      <div class="field">
+        <span class="flabel" id="lbl-wx">Погода</span>
+        <div class="chips" role="radiogroup" aria-labelledby="lbl-wx" id="weather"></div>
+      </div>
+      <div class="row">
+        <button class="btn primary" id="genBtn" style="flex:1">Підібрати образи</button>
+        <button class="btn" id="stopBtn" hidden>Зупинити</button>
+      </div>
+      <div class="status" id="genStatus" role="status" aria-live="polite"></div>
+      <div id="results"></div>
+    </section>
+
+    <section id="tab-saved" aria-labelledby="h-s" hidden>
+      <h1 id="h-s">Збережені образи</h1>
+      <p class="lead">Позначайте, що вдягли сьогодні — це рухає ваші челенджі та аналітику гардеробу.</p>
+      <div id="savedBody"></div>
+    </section>
+
+    <section id="tab-me" aria-labelledby="h-m" hidden>
+      <h1 id="h-m">Мій стиль</h1>
+      <p class="lead">Профіль стилю, челенджі та речі, про які ви забули.</p>
+      <div id="meBody"></div>
+    </section>
+  </main>
+
+  <nav class="tabs" aria-label="Розділи">
+    <div class="tabs-in" role="tablist">
+      <button role="tab" aria-selected="true" data-tab="wardrobe"><span aria-hidden="true">🧺</span>Гардероб</button>
+      <button role="tab" aria-selected="false" data-tab="outfit"><span aria-hidden="true">✨</span>Підібрати</button>
+      <button role="tab" aria-selected="false" data-tab="saved"><span aria-hidden="true">🔖</span>Образи</button>
+      <button role="tab" aria-selected="false" data-tab="me"><span aria-hidden="true">🎯</span>Профіль</button>
+    </div>
+  </nav>
+</div>
+
+<dialog id="itemDlg" aria-labelledby="dlgTitle">
+  <div class="dlg">
+    <h2 id="dlgTitle">Нова річ</h2>
+    <label class="photo" id="photoBox">
+      <input type="file" accept="image/*" id="photoIn">
+      <span id="photoHint">Натисніть, щоб сфотографувати або вибрати фото речі</span>
+    </label>
+    <div class="status" id="aiStatus" role="status" aria-live="polite"></div>
+    <label class="fl"><span>Назва</span><input type="text" id="fName" maxlength="40" placeholder="Напр. біла футболка"></label>
+    <div class="frow">
+      <label class="fl"><span>Категорія</span><select id="fCat"></select></label>
+      <label class="fl"><span>Стиль</span><select id="fStyle"></select></label>
+    </div>
+    <div class="frow">
+      <label class="fl"><span>Колір</span><div class="colorin"><input type="text" id="fColor" maxlength="24" placeholder="білий"><input type="color" id="fHex" value="#cccccc" aria-label="Відтінок"></div></label>
+      <label class="fl"><span>Ціна, грн</span><input type="number" id="fPrice" min="0" step="1" placeholder="—"></label>
+    </div>
+    <div class="fl"><span>Сезони</span><div class="seasons" id="fSeasons"></div></div>
+    <label class="fl warm"><span>Наскільки тепла річ: <b id="fWarmOut">2</b> з 5</span><input type="range" id="fWarm" min="1" max="5" value="2"></label>
+    <div class="status" id="cpwStatus"></div>
+    <div class="dlg-actions">
+      <button class="btn danger" id="delItem" hidden>Видалити</button>
+      <div class="row" style="margin-left:auto">
+        <button class="btn" id="cancelItem">Скасувати</button>
+        <button class="btn primary" id="saveItem">Зберегти</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="buyDlg" aria-labelledby="buyTitle">
+  <div class="dlg">
+    <h2 id="buyTitle">Купувати чи ні?</h2>
+    <p class="lead">Сфотографуйте річ у магазині — AI порівняє її з вашим гардеробом і скаже, скільки нових образів вона додасть.</p>
+    <label class="photo" id="buyBox">
+      <input type="file" accept="image/*" id="buyIn">
+      <span id="buyHint">Фото речі з магазину</span>
+    </label>
+    <label class="fl"><span>Ціна, грн (необов'язково)</span><input type="number" id="buyPrice" min="0" step="1" placeholder="—"></label>
+    <button class="btn primary block" id="buyGo" disabled>Оцінити покупку</button>
+    <div class="status" id="buyStatus" role="status" aria-live="polite"></div>
+    <div id="buyResult"></div>
+    <div class="dlg-actions">
+      <button class="btn" id="buyClose" style="margin-left:auto">Закрити</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="packDlg" aria-labelledby="packTitle">
+  <div class="dlg">
+    <h2 id="packTitle">Розумна валіза</h2>
+    <p class="lead">AI подивиться прогноз погоди й складе образи на кожен день з мінімальної кількості речей.</p>
+    <div class="frow">
+      <label class="fl"><span>Куди їдете</span><input type="text" id="packCity" placeholder="Напр. Рим"></label>
+      <label class="fl"><span>Днів</span><input type="number" id="packDays" min="1" max="14" value="5"></label>
+    </div>
+    <button class="btn primary block" id="packGo">Скласти валізу</button>
+    <div class="status" id="packStatus" role="status" aria-live="polite"></div>
+    <div id="packResult"></div>
+    <div class="dlg-actions"><button class="btn" id="packClose" style="margin-left:auto">Закрити</button></div>
+  </div>
+</dialog>
+
+<dialog id="tryDlg" aria-labelledby="tryTitle">
+  <div class="dlg">
+    <h2 id="tryTitle">Примірка на мені</h2>
+    <div class="status" id="tryStatus" role="status" aria-live="polite"></div>
+    <div id="tryResult"></div>
+    <div class="dlg-actions"><button class="btn" id="tryClose" style="margin-left:auto">Закрити</button></div>
+  </div>
+</dialog>
+
+<dialog id="shopDlg" aria-labelledby="shopTitle">
+  <div class="dlg">
+    <h2 id="shopTitle">Що докупити</h2>
+    <p class="lead" id="shopLead">AI підбере речі, які відкриють найбільше нових образів разом з тим, що у вас уже є.</p>
+    <label class="fl" id="shopBudgetRow"><span>Максимальна ціна однієї речі, грн <span class="pro">Premium</span></span><input type="number" id="shopBudget" min="0" step="100" placeholder="напр. 2000"></label>
+    <button class="btn primary block" id="shopGo">Підібрати</button>
+    <div class="status" id="shopStatus" role="status" aria-live="polite"></div>
+    <div id="shopResult"></div>
+    <div class="dlg-actions"><button class="btn" id="shopClose" style="margin-left:auto">Закрити</button></div>
+  </div>
+</dialog>
+
+<dialog id="payDlg" aria-labelledby="payTitle">
+  <div class="dlg">
+    <div class="pay-top"><span class="pro big">Premium</span></div>
+    <h2 id="payTitle">SmartWardrobe Premium</h2>
+    <p class="lead" id="payReason"></p>
+    <ul class="perks" id="payPerks"></ul>
+    <div class="pay-price"><b id="payPrice"></b> грн / місяць</div>
+    <p class="lead" style="text-align:center;margin:-4px 0 12px;font-size:.85rem">або <b id="payYear"></b> грн за рік — <span id="payYearMo"></span> грн / міс</p>
+    <button class="btn tape block" id="payTry">Спробувати Premium (демо)</button>
+    <p class="privacy">Це демонстрація: оплата не підключена, платіжні дані не потрібні. У робочій версії тут буде оплата через платіжний сервіс.</p>
+    <div class="dlg-actions"><button class="btn" id="payClose" style="margin-left:auto">Не зараз</button></div>
+  </div>
+</dialog>
+
+<dialog id="keyDlg" aria-labelledby="keyTitle">
+  <div class="dlg">
+    <h2 id="keyTitle">API-ключ Gemini</h2>
+    <p class="lead">Безкоштовний ключ можна отримати на aistudio.google.com у розділі Get API key. Ключ зберігається лише у вашому браузері й надсилається тільки до Google.</p>
+    <label class="fl"><span>Ключ</span><input type="text" id="keyIn" placeholder="AIza..." autocomplete="off" spellcheck="false"></label>
+    <label class="check"><input type="checkbox" id="fastMode">
+      <span><b>Швидкий режим</b><small>Легша модель: відповідь за кілька секунд замість півхвилини. Поради трохи простіші. Вмикайте, якщо AI часто не встигає.</small></span></label>
+    <div class="dlg-actions">
+      <button class="btn danger" id="keyDel">Видалити ключ</button>
+      <div class="row" style="margin-left:auto"><button class="btn" id="keyCancel">Скасувати</button><button class="btn primary" id="keySave">Зберегти</button></div>
+    </div>
+    <div class="status" id="keyStatus" role="status" aria-live="polite"></div>
+  </div>
+</dialog>
+
+<div class="ob" id="ob" hidden>
+  <div class="ob-in">
+    <div class="ob-top">
+      <div class="logo">SmartWardrobe</div>
+      <div class="ob-dots" id="obDots" aria-hidden="true"></div>
+    </div>
+    <div class="ob-body" id="obBody"></div>
+    <div class="ob-nav">
+      <button class="btn ghost" id="obBack">Назад</button>
+      <button class="btn ghost" id="obSkip">Пропустити</button>
+      <button class="btn primary" id="obNext">Далі</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="js/config.js"></script>
+<script src="js/store.js"></script>
+<script src="js/logic.js"></script>
+<script src="js/api/gemini.js"></script>
+<script src="js/api/weather.js"></script>
+<script src="js/prompts.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

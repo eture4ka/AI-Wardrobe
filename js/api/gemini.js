@@ -24,7 +24,11 @@ function candidatesFor(role){
   const fromPrefs=prefs.filter(n=>MODELS.list.includes(n));
   const rest=MODELS.list.filter(n=>kind(n)&&!fromPrefs.includes(n))
     .sort((a,b)=>b.localeCompare(a,undefined,{numeric:true}));   // новіші версії першими
-  return [...new Set([...fromPrefs,...rest])].filter(alive);
+  // для «швидкої» ролі полегшені моделі (…-lite) мають іти першими, навіть якщо вони старші
+  if(role==="fast")rest.sort((a,b)=>(/lite/i.test(b)?1:0)-(/lite/i.test(a)?1:0));
+  const all=[...new Set([...fromPrefs,...rest])].filter(alive);
+  // ті, що вже «зависали» в цій сесії, пробуємо в останню чергу
+  return [...all.filter(n=>!slowModels.has(n)),...all.filter(n=>slowModels.has(n))];
 }
 
 async function loadModels(force){
@@ -47,6 +51,11 @@ async function loadModels(force){
 }
 
 const getKey=()=>{try{return localStorage.getItem(KEY_LS)||""}catch(e){return ""}};
+
+/* «Швидкий режим»: усі запити йдуть до найлегшої моделі. Відповідь приходить
+   за кілька секунд, але поради трохи простіші. Вмикається в діалозі ключа. */
+const fastMode=()=>{try{return localStorage.getItem(FAST_LS)==="1"}catch(e){return false}};
+const setFastMode=on=>{try{on?localStorage.setItem(FAST_LS,"1"):localStorage.removeItem(FAST_LS)}catch(e){}};
 const blobToB64=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(",")[1]);r.onerror=rej;r.readAsDataURL(b)});
 const dataUrlToB64=u=>String(u||"").split(",")[1]||"";
 
@@ -60,7 +69,17 @@ function parseJSON(text){
   if(a>=0&&b>a){try{return JSON.parse(t.slice(a,b+1))}catch(e){}}
   throw {code:"invalid_json"};
 }
-const AI_TIMEOUT_MS=60000;   // довше за хвилину не чекаємо — показуємо зрозумілу помилку
+const AI_TIMEOUT_MS=45000;        // скільки чекаємо на першу модель
+const AI_TIMEOUT_NEXT_MS=30000;   // на запасну, легшу — менше: інакше чекати вдвічі довше
+const SLOW_LS="smartwardrobe-slow-models";
+
+/* Моделі, які вже не вклалися в час у цій сесії: наступного разу починаємо не з них. */
+const slowModels=new Set((()=>{try{return JSON.parse(sessionStorage.getItem(SLOW_LS)||"[]")}catch(e){return []}})());
+function markSlow(model){
+  slowModels.add(model);
+  try{sessionStorage.setItem(SLOW_LS,JSON.stringify([...slowModels]))}catch(e){}
+  console.warn("Модель не вклалася в час, пересуваю в кінець списку:",model);
+}
 
 /**
  * Як зменшити «роздуми» моделі, щоб відповідь приходила швидше.
@@ -73,7 +92,7 @@ function thinkingFor(model){
 }
 
 /** Одна спроба запиту до конкретної моделі. */
-async function requestModel(model,parts,cfg,signal){
+async function requestModel(model,parts,cfg,signal,timeoutMs){
   const key=getKey();if(!key)throw {code:"no_key"};
   const genCfg={...cfg};
   const thinking=cfg.fastThinking===false?null:thinkingFor(model);
@@ -83,7 +102,7 @@ async function requestModel(model,parts,cfg,signal){
   // власний таймер + кнопка «Зупинити» від користувача: спрацює те, що раніше
   const ctl=new AbortController();
   let timedOut=false;
-  const timer=setTimeout(()=>{timedOut=true;ctl.abort()},AI_TIMEOUT_MS);
+  const timer=setTimeout(()=>{timedOut=true;ctl.abort()},timeoutMs||AI_TIMEOUT_MS);
   const onUserStop=()=>ctl.abort();
   if(signal){if(signal.aborted)ctl.abort();else signal.addEventListener("abort",onUserStop,{once:true})}
 
@@ -145,16 +164,24 @@ async function callGemini(role,parts,cfg,signal){
   if(!list.length){await loadModels(true);list=candidatesFor(role)}
   if(!list.length)throw {code:"no_model"};
 
-  let lastErr=null;
+  let lastErr=null,waited=0,timeouts=0;
   for(const model of list.slice(0,3)){
+    const budget=waited?AI_TIMEOUT_NEXT_MS:AI_TIMEOUT_MS;
     for(let attempt=0;attempt<2;attempt++){
       try{
-        const out=await requestModel(model,parts,cfg,signal);
+        const out=await requestModel(model,parts,cfg,signal,budget);
         if(MODELS[role]!==model){console.info("Для ролі",role,"тепер модель",model);MODELS[role]=model}
         return out;
       }catch(e){
         lastErr=e;
         if(e.code==="no_model"){markDead(model);break}                       // вимкнена — одразу до наступної
+        if(e.code==="timeout"){
+          // модель задумалась — не здаємось, а пробуємо наступну, легшу
+          markSlow(model);waited+=budget;timeouts++;
+          if(timeouts>=2)throw e;                                            // довше чекати немає сенсу
+          if(MODELS[role]===model)MODELS[role]=null;
+          break;
+        }
         if(e.code==="overloaded"&&attempt===0){await new Promise(r=>setTimeout(r,1500));continue}
         if(e.code==="overloaded"||e.code==="rate_limited")break;             // у іншої моделі свій ліміт — пробуємо її
         throw e;                                                             // ключ, ліміт, зупинка — далі не пробуємо
@@ -169,7 +196,7 @@ const AI={
     const parts=[];
     for(const b of [].concat(opts.images||[]))parts.push({inline_data:{mime_type:"image/jpeg",data:b instanceof Blob?await blobToB64(b):b}});
     parts.push({text:prompt});
-    const out=await callGemini(opts.fast?"fast":"smart",parts,
+    const out=await callGemini(opts.fast||fastMode()?"fast":"smart",parts,
       {responseMimeType:"application/json",maxOutputTokens:opts.maxTokens||8192,temperature:opts.temperature??0.7},opts.signal);
     return parseJSON(out.map(p=>p.text||"").join(""));
   },
@@ -196,7 +223,9 @@ function aiCopy(e){
     case "refused":return "AI не зміг обробити цей запит. Спробуйте інше фото або умови.";
     case "invalid_json":return "AI відповів у незрозумілому форматі. Спробуйте ще раз.";
     case "cancelled":return "Зупинено.";
-    case "timeout":return "AI не відповів за хвилину. Спробуйте ще раз — або відкрийте 🔑 і перевірте, яка модель обрана.";
+    case "timeout":return fastMode()
+      ? "AI не встиг відповісти навіть у швидкому режимі. Схоже, сервери Google зараз перевантажені — спробуйте за кілька хвилин."
+      : "AI не встиг відповісти — спробував дві моделі. Натисніть ще раз, або відкрийте 🔑 і увімкніть «Швидкий режим»: відповідь приходитиме за кілька секунд.";
     case "overloaded":return "Сервіс AI зараз перевантажений — Google просить зачекати. Спробуйте ще раз за хвилину.";
     case "network":return "Немає з'єднання з AI. Перевірте інтернет або вимкніть VPN чи блокувальник реклами для цієї сторінки.";
     default:return "Не вдалося отримати відповідь від AI. Спробуйте ще раз.";
