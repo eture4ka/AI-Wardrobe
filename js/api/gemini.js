@@ -27,8 +27,8 @@ function candidatesFor(role){
   // для «швидкої» ролі полегшені моделі (…-lite) мають іти першими, навіть якщо вони старші
   if(role==="fast")rest.sort((a,b)=>(/lite/i.test(b)?1:0)-(/lite/i.test(a)?1:0));
   const all=[...new Set([...fromPrefs,...rest])].filter(alive);
-  // ті, що вже «зависали» в цій сесії, пробуємо в останню чергу
-  return [...all.filter(n=>!slowModels.has(n)),...all.filter(n=>slowModels.has(n))];
+  // ті, що нещодавно зависали або були перевантажені, пробуємо в останню чергу
+  return [...all.filter(n=>!isDemoted(n)),...all.filter(isDemoted)];
 }
 
 async function loadModels(force){
@@ -71,15 +71,18 @@ function parseJSON(text){
 }
 const AI_TIMEOUT_MS=45000;        // скільки чекаємо на першу модель
 const AI_TIMEOUT_NEXT_MS=30000;   // на запасну, легшу — менше: інакше чекати вдвічі довше
-const SLOW_LS="smartwardrobe-slow-models";
+const DEMOTE_LS="smartwardrobe-demoted";
+const SLOW_FOR_MS=10*60*1000;   // «задумалась» — не починаємо з неї 10 хвилин
+const BUSY_FOR_MS=3*60*1000;    // «перевантажена» (503) — 3 хвилини: попит зазвичай короткий
 
-/* Моделі, які вже не вклалися в час у цій сесії: наступного разу починаємо не з них. */
-const slowModels=new Set((()=>{try{return JSON.parse(sessionStorage.getItem(SLOW_LS)||"[]")}catch(e){return []}})());
-function markSlow(model){
-  slowModels.add(model);
-  try{sessionStorage.setItem(SLOW_LS,JSON.stringify([...slowModels]))}catch(e){}
-  console.warn("Модель не вклалася в час, пересуваю в кінець списку:",model);
+/* Моделі, які тимчасово підводили: не викидаємо, а відсуваємо в кінець черги до вказаного часу. */
+const demoted=(()=>{try{return JSON.parse(sessionStorage.getItem(DEMOTE_LS)||"{}")}catch(e){return {}}})();
+function demote(model,ms,why){
+  demoted[model]=Date.now()+ms;
+  try{sessionStorage.setItem(DEMOTE_LS,JSON.stringify(demoted))}catch(e){}
+  console.warn("Відсуваю модель у кінець списку:",model,"—",why);
 }
+const isDemoted=n=>(demoted[n]||0)>Date.now();
 
 /**
  * Як зменшити «роздуми» моделі, щоб відповідь приходила швидше.
@@ -164,29 +167,45 @@ async function callGemini(role,parts,cfg,signal){
   if(!list.length){await loadModels(true);list=candidatesFor(role)}
   if(!list.length)throw {code:"no_model"};
 
-  let lastErr=null,waited=0,timeouts=0;
-  for(const model of list.slice(0,3)){
-    const budget=waited?AI_TIMEOUT_NEXT_MS:AI_TIMEOUT_MS;
-    for(let attempt=0;attempt<2;attempt++){
-      try{
-        const out=await requestModel(model,parts,cfg,signal,budget);
-        if(MODELS[role]!==model){console.info("Для ролі",role,"тепер модель",model);MODELS[role]=model}
-        return out;
-      }catch(e){
-        lastErr=e;
-        if(e.code==="no_model"){markDead(model);break}                       // вимкнена — одразу до наступної
-        if(e.code==="timeout"){
-          // модель задумалась — не здаємось, а пробуємо наступну, легшу
-          markSlow(model);waited+=budget;timeouts++;
-          if(timeouts>=2)throw e;                                            // довше чекати немає сенсу
-          if(MODELS[role]===model)MODELS[role]=null;
-          break;
-        }
-        if(e.code==="overloaded"&&attempt===0){await new Promise(r=>setTimeout(r,1500));continue}
-        if(e.code==="overloaded"||e.code==="rate_limited")break;             // у іншої моделі свій ліміт — пробуємо її
-        throw e;                                                             // ключ, ліміт, зупинка — далі не пробуємо
+  let lastErr=null,waited=0,timeouts=0,tried=0;
+  const queue=list.slice(0,4);
+  const attempt=async(model,budget)=>{
+    tried++;
+    const out=await requestModel(model,parts,cfg,signal,budget);
+    if(MODELS[role]!==model){console.info("Для ролі",role,"тепер модель",model);MODELS[role]=model}
+    return out;
+  };
+
+  for(const model of queue){
+    try{
+      return await attempt(model,waited?AI_TIMEOUT_NEXT_MS:AI_TIMEOUT_MS);
+    }catch(e){
+      lastErr=e;e.tried=tried;
+      if(e.code==="no_model"){markDead(model);continue}          // вимкнена назавжди — наступна
+      if(e.code==="overloaded"){
+        // черга до цієї моделі довга — швидше взяти іншу, ніж чекати тут
+        demote(model,BUSY_FOR_MS,"перевантажена (503)");
+        if(MODELS[role]===model)MODELS[role]=null;
+        continue;
       }
+      if(e.code==="timeout"){
+        demote(model,SLOW_FOR_MS,"не вклалася в час");
+        waited+=AI_TIMEOUT_MS;timeouts++;
+        if(MODELS[role]===model)MODELS[role]=null;
+        if(timeouts>=2)throw e;                                   // довше чекати немає сенсу
+        continue;
+      }
+      if(e.code==="rate_limited")continue;                        // у іншої моделі своя квота
+      throw e;                                                    // ключ, зупинка користувачем — далі немає сенсу
     }
+  }
+
+  // Усі моделі зайняті — сплеск попиту зазвичай короткий, тож одна пауза й остання спроба.
+  if(lastErr?.code==="overloaded"&&queue.length){
+    const last=queue[queue.length-1];
+    await new Promise(r=>setTimeout(r,4000));
+    if(signal?.aborted)throw {code:"cancelled"};
+    try{return await attempt(last,AI_TIMEOUT_NEXT_MS)}catch(e){lastErr=e;e.tried=tried}
   }
   throw lastErr||{code:"no_model"};
 }
@@ -226,7 +245,7 @@ function aiCopy(e){
     case "timeout":return fastMode()
       ? "AI не встиг відповісти навіть у швидкому режимі. Схоже, сервери Google зараз перевантажені — спробуйте за кілька хвилин."
       : "AI не встиг відповісти — спробував дві моделі. Натисніть ще раз, або відкрийте 🔑 і увімкніть «Швидкий режим»: відповідь приходитиме за кілька секунд.";
-    case "overloaded":return "Сервіс AI зараз перевантажений — Google просить зачекати. Спробуйте ще раз за хвилину.";
+    case "overloaded":return `Усі доступні моделі зараз перевантажені${e.tried>1?` — застосунок спробував ${e.tried} ${e.tried<5?"моделі":"моделей"}`:""}. Це тимчасовий сплеск попиту на боці Google: зачекайте 1–2 хвилини й натисніть ще раз. Якщо поспішаєте, увімкніть «Швидкий режим» у 🔑 — легші моделі зайняті рідше.`;
     case "network":return "Немає з'єднання з AI. Перевірте інтернет або вимкніть VPN чи блокувальник реклами для цієї сторінки.";
     default:return "Не вдалося отримати відповідь від AI. Спробуйте ще раз.";
   }
