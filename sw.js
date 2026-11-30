@@ -5,13 +5,19 @@
    Запити до AI та погоди НЕ кешуються: вони завжди йдуть у мережу.
    ========================================================= */
 
-const CACHE="smartwardrobe-v1";
+const CACHE="smartwardrobe-v2";
 const SHELL=[
   "./","./index.html","./css/styles.css",
   "./js/config.js","./js/store.js","./js/logic.js",
   "./js/api/gemini.js","./js/api/weather.js",
   "./js/prompts.js","./js/ui.js","./js/app.js",
   "./manifest.webmanifest",
+  "./fonts/cormorant-garamond-cyrillic-600-normal.woff2","./fonts/cormorant-garamond-latin-600-normal.woff2",
+  "./fonts/cormorant-garamond-cyrillic-500-normal.woff2","./fonts/cormorant-garamond-latin-500-normal.woff2",
+  "./fonts/cormorant-garamond-cyrillic-700-normal.woff2","./fonts/cormorant-garamond-latin-700-normal.woff2",
+  "./fonts/manrope-cyrillic-400-normal.woff2","./fonts/manrope-latin-400-normal.woff2",
+  "./fonts/manrope-cyrillic-600-normal.woff2","./fonts/manrope-latin-600-normal.woff2",
+  "./fonts/manrope-cyrillic-700-normal.woff2","./fonts/manrope-latin-700-normal.woff2",
   "./icons/icon-192.png","./icons/icon-512.png","./icons/apple-touch-icon.png"
 ];
 
@@ -32,7 +38,7 @@ self.addEventListener("fetch",e=>{
   const req=e.request;
   if(req.method!=="GET")return;
   const url=new URL(req.url);
-  if(url.origin!==self.location.origin)return;   // Google, Open-Meteo, шрифти — завжди з мережі
+  if(url.origin!==self.location.origin)return;   // Google, Open-Meteo — завжди з мережі
 
   // Спершу мережа (щоб користувач бачив свіжу версію), кеш — як запасний варіант.
   e.respondWith(

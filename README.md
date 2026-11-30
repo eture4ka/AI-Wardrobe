@@ -80,6 +80,8 @@ js/
 manifest.webmanifest    опис застосунку для встановлення на телефон
 sw.js                   service worker: кеш оболонки, робота без інтернету
 icons/                  іконки застосунку
+fonts/                  шрифти Cormorant Garamond і Manrope (лежать локально,
+                        щоб застосунок однаково виглядав без інтернету)
 ```
 
 У файлах `config`, `logic`, `prompts` і `api` немає жодного `document` — перевіряється пошуком.

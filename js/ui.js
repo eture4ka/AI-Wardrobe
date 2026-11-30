@@ -64,7 +64,7 @@ function renderWardrobe(){
     <div class="stats">
       <div class="stat"><b>${state.items.length}</b><span>речей</span></div>
       <div class="stat"><b>${forgottenItems().length}</b><span>давно без діла</span></div>
-      <div class="stat"><b>${isPremium()?"∞":outfitsLeft()}</b><span>образів лишилось</span></div>
+      <div class="stat" title="Скільки образів можна згенерувати сьогодні"><b>${isPremium()?"∞":outfitsLeft()+" / "+PLAN.freeOutfitsPerDay}</b><span>образів</span></div>
     </div>
     <div class="row" style="margin-bottom:14px">
       <button class="btn primary" data-act="add" style="flex:1">＋ Додати річ</button>
@@ -90,8 +90,9 @@ function renderResults(fresh){
   const r=state.results,box=$("#results");
   if(!r){box.innerHTML="";return}
   const label=[r.city,tempLabel(r.temp),r.weather,r.event].filter(Boolean).join(", ");
-  box.innerHTML=(r.missing?`<div class="missing"><b>Чого бракує гардеробу</b>${esc(r.missing)}
-      <button class="btn sm" data-act="shop" style="margin-top:10px">Підібрати, де купити</button></div>`:"")+
+  box.innerHTML=(r.missing?`<div class="missing"><b>Чого бракує гардеробу</b>
+      <p>${esc(r.missing)}</p>
+      <button class="btn sm" data-act="shop">Підібрати, де купити</button></div>`:"")+
     r.outfits.map((o,i)=>lookHTML(o,{fresh,meta:label,
       actions:`<button class="btn tape sm" data-save="${i}">${o.saved?"Збережено ✓":"Зберегти"}</button>
                <button class="btn sm" data-wear-res="${i}">Вдягну сьогодні</button>
