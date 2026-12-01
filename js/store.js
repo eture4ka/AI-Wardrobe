@@ -88,7 +88,8 @@ function loadDemo(){
   const now=Date.now();
   const set=state.user&&state.user.gender==="male"?DEMO_M:DEMO;
   set.forEach(([name,category,color,hex,style,seasons,warmth,price,wearCount,lastAgo,boughtAgo])=>{
-    state.items.push({id:newId(),name,category,color,hex,style,seasons,warmth,price,photo:null,
+    // назви й кольори прикладу — мовою інтерфейсу, бо вони ж ідуть у запити до AI
+    state.items.push({id:newId(),name:T(name),category,color:T(color),hex,style,seasons,warmth,price,photo:null,
       wearCount,lastWorn:lastAgo==null?null:now-lastAgo*DAY,createdAt:now-boughtAgo*DAY});
   });
   Store.update();toast("Приклад гардеробу завантажено");

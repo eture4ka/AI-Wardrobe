@@ -5,12 +5,12 @@
    Запити до AI та погоди НЕ кешуються: вони завжди йдуть у мережу.
    ========================================================= */
 
-const CACHE="smartwardrobe-v2";
+const CACHE="smartwardrobe-v4";
 const SHELL=[
   "./","./index.html","./css/styles.css",
-  "./js/config.js","./js/store.js","./js/logic.js",
+  "./js/config.js","./js/i18n.js","./js/store.js","./js/logic.js",
   "./js/api/gemini.js","./js/api/weather.js",
-  "./js/prompts.js","./js/ui.js","./js/app.js",
+  "./js/prompts.js","./js/ui.js","./js/settings.js","./js/app.js",
   "./manifest.webmanifest",
   "./fonts/cormorant-garamond-cyrillic-600-normal.woff2","./fonts/cormorant-garamond-latin-600-normal.woff2",
   "./fonts/cormorant-garamond-cyrillic-500-normal.woff2","./fonts/cormorant-garamond-latin-500-normal.woff2",
@@ -40,12 +40,13 @@ self.addEventListener("fetch",e=>{
   const url=new URL(req.url);
   if(url.origin!==self.location.origin)return;   // Google, Open-Meteo — завжди з мережі
 
-  // Спершу мережа (щоб користувач бачив свіжу версію), кеш — як запасний варіант.
+  // Спершу мережа, причому в обхід кешу браузера (інакше він може віддати
+  // стару версію файлу після оновлення), кеш — лише коли мережі немає.
   e.respondWith(
-    fetch(req).then(res=>{
+    fetch(req,{cache:"no-store"}).then(res=>{
       const copy=res.clone();
       caches.open(CACHE).then(c=>c.put(req,copy)).catch(()=>{});
       return res;
-    }).catch(()=>caches.match(req).then(r=>r||caches.match("./index.html")))
+    }).catch(()=>caches.match(req,{ignoreSearch:true}).then(r=>r||caches.match("./index.html")))
   );
 });

@@ -12,7 +12,7 @@ function wxFromCode(code,wind){
   return "Хмарно";
 }
 async function geocode(name){
-  const r=await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&language=uk&format=json&name="+encodeURIComponent(name));
+  const r=await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=1&language=${lang()}&format=json&name=`+encodeURIComponent(name));
   if(!r.ok)throw new Error("geo");
   const d=await r.json();
   if(!d.results?.length)throw new Error("notfound");

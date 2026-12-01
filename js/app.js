@@ -65,7 +65,7 @@ $("#photoIn").onchange=async e=>{
   st.innerHTML=`<span class="spinner" aria-hidden="true"></span> AI розпізнає річ…`;
   try{
     const blob=await toBlob(toCanvas(img,1024),0.85);
-    const r=await AI.json(RECOGNIZE_PROMPT,{images:[blob],fast:true,temperature:0.2,maxTokens:600});
+    const r=await AI.json(Prompts.recognize(),{images:[blob],fast:true,temperature:0.2,maxTokens:600});
     if(r?.error){st.textContent="Схоже, на фото немає одягу. Спробуйте інше фото або заповніть поля вручну.";st.classList.add("err");return}
     fillForm({...r,seasons:Array.isArray(r.seasons)?r.seasons.filter(s=>SEASONS[s]):[]});
     st.textContent="Готово. Перевірте поля й збережіть.";
@@ -73,11 +73,6 @@ $("#photoIn").onchange=async e=>{
 };
 
 
-const RECOGNIZE_PROMPT=`На фото одна річ одягу, взуття або аксесуар. Визнач її.
-Відповідай лише JSON-об'єктом:
-{"name":"коротка назва українською, 2-4 слова, з малої літери","category":"top|bottom|dress|outer|shoes|acc","color":"основний колір українською","hex":"#rrggbb","style":"casual|office|sport|evening|street","seasons":["spring","summer","autumn","winter"],"warmth":1}
-Пояснення: top = футболки, сорочки, светри, худі; bottom = штани, джинси, спідниці, шорти; dress = сукні та комбінезони; outer = куртки, пальта, тренчі, піджаки; shoes = взуття; acc = сумки, шарфи, шапки, прикраси. warmth від 1 (дуже легка) до 5 (для морозу). seasons — лише ті, коли річ доречна.
-Якщо на фото немає одягу, поверни {"error":"not_clothing"}.`;
 
 /* ---------- Онбординг: реєстрація, параметри, анкета стилю ---------- */
 
@@ -120,7 +115,7 @@ function obRender(){
         ${avatarHTML(u,64)}
         <label class="btn sm" style="cursor:pointer">${u.avatar?"Змінити аватар":"Додати аватар"}<input type="file" accept="image/*" id="obAvatarIn" hidden></label>
       </div>
-      <label class="fl"><span>Ім'я *</span><input type="text" id="uName" maxlength="40" value="${esc(u.name)}" placeholder="Марія"></label>
+      <label class="fl"><span>Ім'я *</span><input type="text" id="uName" maxlength="40" value="${esc(u.name)}" placeholder="Ваше ім'я"></label>
       <label class="fl"><span>Email *</span><input type="text" id="uEmail" maxlength="60" value="${esc(u.email)}" placeholder="maria@example.com" inputmode="email"></label>
       <label class="fl"><span>Номер телефону</span><input type="text" id="uPhone" maxlength="20" value="${esc(u.phone)}" placeholder="+380 __ ___ __ __" inputmode="tel"></label>
       <label class="fl" style="max-width:48%"><span>Вік</span><input type="number" id="uAge" min="10" max="100" value="${esc(u.age)}" placeholder="22"></label>
@@ -138,7 +133,7 @@ function obRender(){
       </div>
       <div class="frow">
         <label class="fl"><span>Розмір взуття</span><input type="text" id="uSizeShoe" maxlength="6" value="${esc(u.sizeShoe)}" placeholder="38"></label>
-        <label class="fl"><span>Місто</span><input type="text" id="uCity" maxlength="40" value="${esc(state.city)}" placeholder="Львів"></label>
+        <label class="fl"><span>Місто</span><input type="text" id="uCity" maxlength="40" value="${esc(state.city)}" placeholder="Напр. Львів"></label>
       </div>
       <p class="privacy">Місто потрібне, щоб застосунок сам підтягував погоду для образів.</p>`;
   }
@@ -599,6 +594,10 @@ async function showModels(){
   st.textContent=`Моделі: ${MODELS.fast} (швидка), ${MODELS.smart} (основна), `+(MODELS.image?`${MODELS.image} (примірка)`:"примірка недоступна");
 }
 $("#fastMode").onchange=e=>{setFastMode(e.target.checked);toast(e.target.checked?"Швидкий режим увімкнено":"Швидкий режим вимкнено");showModels()};
+$("#buildVer").textContent=BUILD;
+wireSettings();
+applyLang();   // перекладаємо вже намальовану розмітку
+watchLang();   // і все, що JS намалює далі
 $("#keyBtn").onclick=()=>{$("#keyIn").value=getKey();$("#fastMode").checked=fastMode();$("#keyStatus").textContent="";keyDlg.showModal();showModels()};
 $("#keyCancel").onclick=()=>keyDlg.close();
 $("#keySave").onclick=async()=>{

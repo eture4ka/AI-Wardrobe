@@ -7,7 +7,7 @@
 <meta name="description" content="Оцифруй гардероб, зрозумій свій стиль, створюй образи, вирішуй чи варто купувати та проходь fashion-челенджі.">
 <link rel="preload" href="fonts/cormorant-garamond-cyrillic-600-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/manrope-cyrillic-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/styles.css">
+<link rel="stylesheet" href="css/styles.css?v=4">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#F2EEE5" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1A1813" media="(prefers-color-scheme: dark)">
@@ -24,6 +24,7 @@
     <div class="barside">
       <div class="ai-state" id="aiState">Підключаю AI…</div>
       <button class="btn tape sm" id="installBtn" hidden>⬇ Встановити</button>
+      <button class="btn ghost" id="setBtn" aria-label="Налаштування">⚙️</button>
       <button class="btn ghost" id="keyBtn" aria-label="API-ключ">🔑</button>
       <button class="avatar-btn" id="meAvatar" hidden aria-label="Профіль"></button>
     </div>
@@ -85,6 +86,45 @@
       <button role="tab" aria-selected="false" data-tab="me"><span aria-hidden="true">🎯</span>Профіль</button>
     </div>
   </nav>
+</div>
+
+<!-- Налаштування: окремий екран, а не вкладка, щоб не тіснити нижнє меню -->
+<div class="ob" id="settings" hidden>
+  <div class="ob-in">
+    <div class="ob-top">
+      <div class="logo">SmartWardrobe</div>
+      <button class="btn ghost" id="setClose">Закрити</button>
+    </div>
+    <div class="ob-body">
+      <h2>Налаштування</h2>
+      <p class="lead">Налаштування вигляду зберігаються у цьому браузері й не впливають на ваш гардероб.</p>
+
+      <div class="field" data-set="lang">
+        <span class="flabel">Мова інтерфейсу</span>
+        <div class="chips wrap" id="setLangRow"></div>
+        <p class="privacy">Мова змінює і підписи в застосунку, і мову, якою відповідає AI.</p>
+      </div>
+
+      <div class="field" data-set="theme">
+        <span class="flabel">Тема оформлення</span>
+        <div class="chips wrap" id="setThemeRow"></div>
+      </div>
+
+      <div class="field" data-set="size">
+        <span class="flabel">Розмір тексту</span>
+        <div class="chips wrap" id="setSizeRow"></div>
+      </div>
+
+      <div class="field" data-set="font">
+        <span class="flabel">Шрифт заголовків</span>
+        <div class="chips wrap" id="setFontRow"></div>
+      </div>
+
+      <h3>Про застосунок</h3>
+      <div class="card" id="setAbout"></div>
+      <button class="btn block" id="setReset">Скинути налаштування вигляду</button>
+    </div>
+  </div>
 </div>
 
 <dialog id="itemDlg" aria-labelledby="dlgTitle">
@@ -197,6 +237,7 @@
       <div class="row" style="margin-left:auto"><button class="btn" id="keyCancel">Скасувати</button><button class="btn primary" id="keySave">Зберегти</button></div>
     </div>
     <div class="status" id="keyStatus" role="status" aria-live="polite"></div>
+    <p class="privacy">Версія застосунку: <b id="buildVer"></b></p>
   </div>
 </dialog>
 
@@ -217,13 +258,15 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="js/config.js"></script>
-<script src="js/store.js"></script>
-<script src="js/logic.js"></script>
-<script src="js/api/gemini.js"></script>
-<script src="js/api/weather.js"></script>
-<script src="js/prompts.js"></script>
-<script src="js/ui.js"></script>
-<script src="js/app.js"></script>
+<script src="js/config.js?v=4"></script>
+<script src="js/i18n.js?v=4"></script>
+<script src="js/store.js?v=4"></script>
+<script src="js/logic.js?v=4"></script>
+<script src="js/api/gemini.js?v=4"></script>
+<script src="js/api/weather.js?v=4"></script>
+<script src="js/prompts.js?v=4"></script>
+<script src="js/ui.js?v=4"></script>
+<script src="js/settings.js?v=4"></script>
+<script src="js/app.js?v=4"></script>
 </body>
 </html>

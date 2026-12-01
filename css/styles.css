@@ -30,7 +30,13 @@
 }
 *{box-sizing:border-box}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased}
+html{font-size:16px}
+/* Розмір тексту з налаштувань: усі розміри в rem, тож міняється все разом */
+:root[data-size="s"]{font-size:15px}
+:root[data-size="l"]{font-size:18px}
+/* Шрифт заголовків з налаштувань */
+:root[data-font="sans"]{--display:var(--body)}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:1rem;line-height:1.5;-webkit-font-smoothing:antialiased}
 img{max-width:100%;display:block}
 button,input,select,textarea{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--teal);outline-offset:2px;border-radius:6px}
@@ -260,3 +266,12 @@ a.btn{text-decoration:none}
 .check input{margin-top:3px;accent-color:var(--teal);flex:none;width:18px;height:18px}
 .check b{display:block;font-size:.92rem}
 .check small{display:block;color:var(--muted);font-size:.8rem;line-height:1.35;margin-top:2px}
+
+/* Налаштування */
+.chips.wrap{flex-wrap:wrap;overflow:visible}
+.chip .em{margin-right:6px}
+.about-row{padding:10px 0;border-bottom:1px solid var(--line)}
+.about-row:last-child{border-bottom:0}
+.about-row b{display:block;font-size:.9rem;margin-bottom:3px}
+.about-row p{margin:0;font-size:.9rem;color:var(--muted);line-height:1.45}
+#settings .field{margin-bottom:22px}
